@@ -19,6 +19,11 @@
   button:disabled { opacity: .5; cursor: default; }
   button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
   #status { color: var(--muted); font-size: 14px; }
+  .sens { display: flex; gap: 10px; align-items: center; font-size: 14px; color: var(--muted); margin: -6px 0 16px; flex-wrap: wrap; }
+  .sens input { width: 160px; accent-color: #1f6feb; }
+  .sens b { color: var(--ink); font-weight: 600; }
+  mark.maybe { background: transparent; border-bottom-style: dashed; }
+  #list li.maybe .f, #list li.maybe .t { opacity: .75; }
   .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin-bottom: 14px; }
   .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; background: var(--c); }
   #out { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-height: 60px; white-space: pre-wrap; }
@@ -48,6 +53,12 @@
     <button id="example" class="ghost">Приклад</button>
     <span id="status">Завантажую модель…</span>
   </div>
+  <div class="sens">
+    <label for="sens">Чутливість:</label>
+    <input id="sens" type="range" min="0" max="2" step="1" value="0">
+    <b id="sensName">звичайна</b>
+    <span id="sensHint">показує лише впевнені знахідки</span>
+  </div>
 
   <div class="legend">
     <span style="--c: var(--A)">A · порожнє дієслово + віддієслівний іменник</span>
@@ -66,6 +77,7 @@
       <tr><td><b style="color:var(--C)">C</b></td><td>штамп</td><td>даний, являє собою, на сьогоднішній день</td></tr>
       <tr><td><b style="color:var(--E)">E</b></td><td>пасив, який можна переписати</td><td>нами розглянуто, методами розраховано</td></tr>
     </table>
+    <p>Підкреслення пунктиром — «можливо»: модель вагається, і вирішувати вам. Їх видно лише з підвищеною чутливістю.</p>
     <p>Модель лише знаходить канцеляризми; виправлення — за автором. Помилки можливі: це допоміжний інструмент, а не остаточна оцінка.</p>
   </section>
 
@@ -98,6 +110,14 @@ $("example").onclick = () => {
 };
 
 let tokenizer, model, thr = null;
+// Чутливість: пороги моделі множимо на коефіцієнт. Знахідки нижче звичайного порогу позначаємо як «можливо».
+const SENS = [{ k: 1, name: "звичайна", hint: "показує лише впевнені знахідки" },
+              { k: 0.7, name: "підвищена", hint: "додає сумнівні знахідки з позначкою «можливо»" },
+              { k: 0.45, name: "висока", hint: "показує навіть слабкі підозри; більше хибних підсвічувань" }];
+const sensLevel = () => SENS[+$("sens").value];
+function showSens() { const l = sensLevel(); $("sensName").textContent = l.name; $("sensHint").textContent = l.hint; }
+$("sens").oninput = showSens;
+$("sens").onchange = () => { if (!$("go").disabled && $("text").value.trim()) run(); };
 const loaded = {};
 async function init() {
   env.allowLocalModels = false;
@@ -137,8 +157,9 @@ function render(text, spans) {
     if (!cov.length) { frag.append(seg); continue; }
     const m = document.createElement("mark");
     m.style.setProperty("--c", `var(--${cov[0].type})`);
+    if (cov.every(s => s.maybe)) m.classList.add("maybe");
     if (cov.length > 1) { m.classList.add("multi"); m.style.setProperty("--c2", `var(--${cov[1].type})`); }
-    m.title = cov.map(s => `${s.type} · ${NAME[s.type]}: «${s.text}»`).join("\n");
+    m.title = cov.map(s => `${s.type} · ${NAME[s.type]}${s.maybe ? " (можливо)" : ""}: «${s.text}»`).join("\n");
     m.textContent = seg;
     const ends = cov.filter(s => s.end === b);
     if (ends.length) { const sup = document.createElement("sup"); sup.textContent = ends.map(s => s.type).join(""); m.append(sup); }
@@ -153,26 +174,31 @@ async function run() {
   $("out").textContent = ""; $("list").textContent = "";
   if (!sents.length) { status("Напишіть або вставте текст."); return; }
   $("go").disabled = true;
-  const t0 = performance.now(), all = [];
+  const t0 = performance.now(), all = [], k = sensLevel().k;
+  const thrRun = thr && Object.fromEntries(Object.entries(thr).map(([t, v]) => [t, v * k]));
   for (let i = 0; i < sents.length; i += 8) {
     status(`Аналізую… ${Math.min(i + 8, sents.length)} з ${sents.length} речень`);
     const part = sents.slice(i, i + 8);
-    const preds = await predict(runModel, tokenizer, part.map(s => s.text), thr);
-    part.forEach((s, k) => preds[k].forEach(p => all.push({ ...p, start: s.start + p.start, end: s.start + p.end })));
+    const preds = await predict(runModel, tokenizer, part.map(s => s.text), thrRun);
+    part.forEach((s, j) => preds[j].forEach(p => all.push({ ...p, start: s.start + p.start, end: s.start + p.end,
+                                                           maybe: !!(thr && thr[p.type] && p.conf < thr[p.type]) })));
   }
   $("out").append(render(text, all));
   all.sort((p, q) => p.start - q.start);
   for (const s of all) {
     const li = document.createElement("li");
     li.style.setProperty("--c", `var(--${s.type})`);
+    if (s.maybe) li.classList.add("maybe");
     li.innerHTML = `<span class="t"></span><span class="f"></span><span class="conf"></span>`;
     li.querySelector(".t").textContent = s.type;
     li.querySelector(".f").textContent = `«${s.text}» — ${NAME[s.type]}`;
-    li.querySelector(".conf").textContent = `впевненість ${Math.round(s.conf * 100)} %`;
+    li.querySelector(".conf").textContent = (s.maybe ? "можливо · " : "") + `впевненість ${Math.round(s.conf * 100)} %`;
     $("list").append(li);
   }
   const sec = ((performance.now() - t0) / 1000).toFixed(1);
-  status(all.length ? `Знайдено канцеляризмів: ${all.length} (${sents.length} речень, ${sec} с).` : `Канцеляризмів не знайдено (${sents.length} речень, ${sec} с).`);
+  const nMaybe = all.filter(s => s.maybe).length, nSure = all.length - nMaybe;
+  status(all.length ? `Знайдено канцеляризмів: ${nSure}${nMaybe ? `, можливих ще ${nMaybe}` : ""} (${sents.length} речень, ${sec} с).`
+                    : `Канцеляризмів не знайдено (${sents.length} речень, ${sec} с).`);
   $("go").disabled = false;
 }
 $("go").onclick = run;
