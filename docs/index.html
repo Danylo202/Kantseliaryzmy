@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Канцеляризми: перевірка тексту</title>
+<style>
+  :root { --A: #f59e0b; --B: #3b82f6; --C: #a855f7; --E: #10b981; --ink: #1f2328; --muted: #656d76; --line: #d0d7de; --bg: #fff; --panel: #f6f8fa; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #e6edf3; --muted: #9198a1; --line: #3d444d; --bg: #0d1117; --panel: #151b23; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  main { max-width: 880px; margin: 0 auto; padding: 28px 18px 60px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 18px; }
+  textarea { width: 100%; min-height: 180px; padding: 12px; font: inherit; color: inherit; background: var(--bg);
+             border: 1px solid var(--line); border-radius: 8px; resize: vertical; }
+  .row { display: flex; gap: 12px; align-items: center; margin: 10px 0 18px; flex-wrap: wrap; }
+  button { font: inherit; padding: 8px 18px; border: 0; border-radius: 8px; background: #1f6feb; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .5; cursor: default; }
+  button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  #status { color: var(--muted); font-size: 14px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 14px; color: var(--muted); margin-bottom: 14px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; background: var(--c); }
+  #out { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-height: 60px; white-space: pre-wrap; }
+  mark { color: inherit; background: color-mix(in srgb, var(--c) 28%, transparent); border-bottom: 2px solid var(--c); border-radius: 3px; padding: 0 1px; cursor: help; }
+  mark.multi { outline: 1px dashed var(--c2); }
+  mark sup { font-size: 10px; font-weight: 600; color: var(--c); margin-left: 1px; }
+  #list { margin: 16px 0 0; padding: 0; list-style: none; }
+  #list li { padding: 6px 0; border-bottom: 1px solid var(--line); display: flex; gap: 10px; align-items: baseline; }
+  #list .t { font-weight: 600; color: var(--c); min-width: 18px; }
+  #list .conf { color: var(--muted); font-size: 13px; margin-left: auto; white-space: nowrap; }
+  .types { margin-top: 28px; font-size: 14px; color: var(--muted); }
+  .types table { border-collapse: collapse; width: 100%; }
+  .types td { padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  footer { margin-top: 28px; font-size: 13px; color: var(--muted); }
+  a { color: #1f6feb; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Канцеляризми: перевірка тексту</h1>
+  <p class="sub">Вставте текст українською: модель розбере його речення за реченням і підсвітить канцеляризми та їхні типи.
+     Аналіз іде просто у вашому браузері, текст нікуди не надсилається.</p>
+
+  <textarea id="text" placeholder="Наприклад: На сьогоднішній день нами було здійснено аналіз даних з метою покращення якості роботи."></textarea>
+  <div class="row">
+    <button id="go" disabled>Перевірити</button>
+    <button id="example" class="ghost">Приклад</button>
+    <span id="status">Завантажую модель…</span>
+  </div>
+
+  <div class="legend">
+    <span style="--c: var(--A)">A · порожнє дієслово + віддієслівний іменник</span>
+    <span style="--c: var(--B)">B · громіздкий прийменниковий зворот</span>
+    <span style="--c: var(--C)">C · штамп</span>
+    <span style="--c: var(--E)">E · пасив, який можна переписати</span>
+  </div>
+
+  <div id="out"></div>
+  <ul id="list"></ul>
+
+  <section class="types">
+    <table>
+      <tr><td><b style="color:var(--A)">A</b></td><td>порожнє дієслово + віддієслівний іменник</td><td>проводити аналіз, здійснювати перевірку</td></tr>
+      <tr><td><b style="color:var(--B)">B</b></td><td>громіздкий прийменниковий зворот</td><td>з метою, у процесі, в рамках</td></tr>
+      <tr><td><b style="color:var(--C)">C</b></td><td>штамп</td><td>даний, являє собою, на сьогоднішній день</td></tr>
+      <tr><td><b style="color:var(--E)">E</b></td><td>пасив, який можна переписати</td><td>нами розглянуто, методами розраховано</td></tr>
+    </table>
+    <p>Модель лише знаходить канцеляризми; виправлення — за автором. Помилки можливі: це допоміжний інструмент, а не остаточна оцінка.</p>
+  </section>
+
+  <footer>
+    Модель: XLM-RoBERTa base, донавчена на розмітці ≈ 19 тис. речень (курсова робота, 2026).
+    Дані для навчання: наукові статті з ліцензією CC BY (OpenAlex), UberText-GEC (MIT), Вікіновини (CC BY 2.5), Common Voice (CC0),
+    Tatoeba (CC BY 2.0 FR), ParlaMint-UA (CC BY 4.0), YODAS (CC BY 3.0), художні тексти (MIT, як заявлено в наборі).
+    Під час першого відкриття браузер завантажує модель (≈ 510 МБ), далі бере її з кешу.
+    <span id="modelLink"></span>
+  </footer>
+</main>
+
+<script type="module">
+import { AutoTokenizer, AutoModelForTokenClassification, Tensor, env } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js";
+import { sentences, predict, TYPES } from "./kants.js";
+
+// Репозиторій моделі на Hugging Face (ONNX у теці onnx/). Можна підмінити: ?model=нік/репозиторій
+const params = new URLSearchParams(location.search);
+const MODEL_REPO = params.get("model") || "Fod57/kantseliaryzmy-xlmr";
+const HOST = params.get("host") || "https://huggingface.co/";
+const NAME = { A: "порожнє дієслово + віддієслівний іменник", B: "громіздкий прийменниковий зворот", C: "штамп", E: "пасив, який можна переписати" };
+const $ = id => document.getElementById(id);
+const status = t => { $("status").textContent = t; };
+$("modelLink").innerHTML = `Ваги: <a href="https://huggingface.co/${MODEL_REPO}">huggingface.co/${MODEL_REPO}</a>.`;
+$("example").onclick = () => {
+  $("text").value = "На сьогоднішній день нами було здійснено аналіз даних з метою покращення якості роботи. " +
+    "У зв'язку з тим, що дана проблема має місце в багатьох школах, комісією було прийнято рішення провести перевірку. " +
+    "Учні охоче читають книжки і щодня гуляють у парку.";
+  if (!$("go").disabled) run();
+};
+
+let tokenizer, model, thr = null;
+const loaded = {};
+async function init() {
+  env.allowLocalModels = false;
+  env.remoteHost = HOST;
+  const progress = p => {
+    if (p.status === "progress" && p.total) {
+      loaded[p.file] = [p.loaded, p.total];
+      const [a, b] = Object.values(loaded).reduce((s, [x, y]) => [s[0] + x, s[1] + y], [0, 0]);
+      status(`Завантажую модель… ${(a / 2 ** 20).toFixed(0)} з ${(b / 2 ** 20).toFixed(0)} МБ`);
+    }
+  };
+  try {
+    const cfg = await (await fetch(`${HOST}${MODEL_REPO}/resolve/main/config.json`)).json();
+    thr = cfg.kants_thresholds || null;
+    tokenizer = await AutoTokenizer.from_pretrained(MODEL_REPO, { progress_callback: progress });
+    model = await AutoModelForTokenClassification.from_pretrained(MODEL_REPO, { dtype: "q8", device: "wasm", progress_callback: progress });
+    status("Модель готова.");
+    $("go").disabled = false;
+  } catch (e) {
+    console.error(e);
+    status("Не вдалося завантажити модель: " + e.message);
+  }
+}
+
+const runModel = async (ids, mask, shape) =>
+  (await model({ input_ids: new Tensor("int64", ids, shape), attention_mask: new Tensor("int64", mask, shape) })).logits.data;
+
+function render(text, spans) {
+  // межі всіх спанів → відрізки; кожен відрізок знає, які типи його покривають
+  const cuts = new Set([0, text.length]);
+  spans.forEach(s => { cuts.add(s.start); cuts.add(s.end); });
+  const pts = [...cuts].sort((a, b) => a - b);
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], b = pts[i + 1], seg = text.slice(a, b);
+    const cov = spans.filter(s => s.start <= a && b <= s.end).sort((p, q) => (p.end - p.start) - (q.end - q.start));
+    if (!cov.length) { frag.append(seg); continue; }
+    const m = document.createElement("mark");
+    m.style.setProperty("--c", `var(--${cov[0].type})`);
+    if (cov.length > 1) { m.classList.add("multi"); m.style.setProperty("--c2", `var(--${cov[1].type})`); }
+    m.title = cov.map(s => `${s.type} · ${NAME[s.type]}: «${s.text}»`).join("\n");
+    m.textContent = seg;
+    const ends = cov.filter(s => s.end === b);
+    if (ends.length) { const sup = document.createElement("sup"); sup.textContent = ends.map(s => s.type).join(""); m.append(sup); }
+    frag.append(m);
+  }
+  return frag;
+}
+
+async function run() {
+  const text = $("text").value;
+  const sents = sentences(text, 1);
+  $("out").textContent = ""; $("list").textContent = "";
+  if (!sents.length) { status("Напишіть або вставте текст."); return; }
+  $("go").disabled = true;
+  const t0 = performance.now(), all = [];
+  for (let i = 0; i < sents.length; i += 8) {
+    status(`Аналізую… ${Math.min(i + 8, sents.length)} з ${sents.length} речень`);
+    const part = sents.slice(i, i + 8);
+    const preds = await predict(runModel, tokenizer, part.map(s => s.text), thr);
+    part.forEach((s, k) => preds[k].forEach(p => all.push({ ...p, start: s.start + p.start, end: s.start + p.end })));
+  }
+  $("out").append(render(text, all));
+  all.sort((p, q) => p.start - q.start);
+  for (const s of all) {
+    const li = document.createElement("li");
+    li.style.setProperty("--c", `var(--${s.type})`);
+    li.innerHTML = `<span class="t"></span><span class="f"></span><span class="conf"></span>`;
+    li.querySelector(".t").textContent = s.type;
+    li.querySelector(".f").textContent = `«${s.text}» — ${NAME[s.type]}`;
+    li.querySelector(".conf").textContent = `впевненість ${Math.round(s.conf * 100)} %`;
+    $("list").append(li);
+  }
+  const sec = ((performance.now() - t0) / 1000).toFixed(1);
+  status(all.length ? `Знайдено канцеляризмів: ${all.length} (${sents.length} речень, ${sec} с).` : `Канцеляризмів не знайдено (${sents.length} речень, ${sec} с).`);
+  $("go").disabled = false;
+}
+$("go").onclick = run;
+$("text").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !$("go").disabled) run(); });
+init();
+</script>
+</body>
+</html>
